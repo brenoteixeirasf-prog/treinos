@@ -174,7 +174,7 @@ function go(v){
 }
 function render(){
   document.body.classList.toggle("wel",view==="welcome");
-  app.innerHTML={welcome:welcome,home:home,gym:gymForm,bjj:bjjForm,free:freeForm,routines:routinesView,history:history,settings:settingsView,summary:summary}[view]();
+  app.innerHTML={welcome:welcome,home:home,gym:gymForm,bjj:bjjForm,free:freeForm,routines:routinesView,history:history,settings:settingsView,summary:summary,month:monthView}[view]();
   document.querySelectorAll("nav button").forEach(function(b){b.setAttribute("aria-current",b.dataset.v===tab?"page":"false")});
 }
 function sum(ds,c){
@@ -209,7 +209,7 @@ function home(){
   ol.sort(function(a,b){return(b[0]===fav)-(a[0]===fav)});
   var opts=ol.map(function(o){var f=o[0]===fav;
     return'<button class="opt'+(f?" fav":"")+'" style="--c:'+T[o[0]].c+'" data-a="go" data-v="'+o[0]+'"><i style="background:'+T[o[0]].c+'"></i><div>'+(f?'<span class="tag">Em destaque</span>':"")+'<span class="big">'+o[1]+"</span><span>"+o[2]+"</span></div></button>"}).join("");
-  return'<h1>'+(past?"Outro dia":"Hoje")+'</h1><p class="sub">'+fmt(sd,{weekday:"long",day:"numeric",month:"long"})+'</p><div class="week">'+days+'</div><label class="f" for="pd">Esqueceu um treino? Escolha outra data</label><input type="date" id="pd" max="'+today+'" value="'+sd+'">'+(past?'<button class="link" data-a="selDay" data-v="">Voltar para hoje</button>':"")+'<p class="sub">'+count+(count===1?" treino":" treinos")+" nos últimos 7 dias</p>"+
+  return'<h1>'+(past?"Outro dia":"Hoje")+'</h1><p class="sub">'+fmt(sd,{weekday:"long",day:"numeric",month:"long"})+'</p><div class="week">'+days+'</div>'+monthBtn()+'<label class="f" for="pd">Esqueceu um treino? Escolha outra data</label><input type="date" id="pd" max="'+today+'" value="'+sd+'">'+(past?'<button class="link" data-a="selDay" data-v="">Voltar para hoje</button>':"")+'<p class="sub">'+count+(count===1?" treino":" treinos")+" nos últimos 7 dias</p>"+
     (td.length?"<h2>"+(past?"Feito neste dia":"Feito hoje")+"</h2>"+td.map(function(l){return logHtml(l,false)}).join(""):"")+"<h2>"+(past?"Adicionar treino neste dia":"Adicionar treino")+"</h2>"+opts;
 }
 function head(k){return'<button class="back" data-a="go" data-v="home">‹ Voltar</button><h1>'+esc(tn(k))+"</h1>"}
@@ -446,11 +446,56 @@ function showImg(){
 }
 function saveImg(){
   if(!cardB)return toast("Aguarde a imagem carregar");
-  try{download(cardB,"treino-"+sumLog.date+".png");toast("Imagem salva")}catch(e){showImg()}
+  try{download(cardB,cardName);toast("Imagem salva")}catch(e){showImg()}
+}
+var cardName="treino.png",monthK="";
+var HEX={gym:"#6C97E0",bjj:"#E8707A",free:"#E0B04E"};
+function isLastDay(d){var t=new Date(d);t.setDate(t.getDate()+1);return t.getDate()===1}
+function mName(k){var p=k.split("-");return new Date(+p[0],+p[1]-1,1).toLocaleDateString("pt-BR",{month:"long"})}
+function prevK(k){var p=k.split("-"),d=new Date(+p[0],+p[1]-2,1);return d.getFullYear()+"-"+pad(d.getMonth()+1)}
+function monthBtn(){
+  var now=new Date();if(!isLastDay(now))return"";
+  var k=iso(now).slice(0,7);
+  return'<button class="save" style="--c:var(--gym);margin:14px 0 4px" data-a="month" data-v="'+k+'">Ver resumo de '+mName(k)+"</button>";
+}
+function mstats(k){
+  var ls=state.logs.filter(function(l){return String(l.date).slice(0,7)===k}),d={},by={gym:0,bjj:0,free:0},min=0,vol=0;
+  ls.forEach(function(l){d[l.date]=1;if(by[l.type]!==undefined)by[l.type]++;min+=+l.min||0;if(l.type==="gym"&&l.items)vol+=gstats(l).vol});
+  return{n:ls.length,days:Object.keys(d).length,by:by,min:min,vol:Math.round(vol)};
+}
+function cmpTxt(a,b,pk){var m=mName(pk),x=a-b;return x>0?x+(x===1?" treino":" treinos")+" a mais que em "+m:x<0?(-x)+(-x===1?" treino":" treinos")+" a menos que em "+m:"Mesmo número de treinos que em "+m}
+function drawMonth(k,cv){
+  var H='"Barlow Condensed","Arial Narrow",sans-serif',B='Barlow,system-ui,sans-serif',X=80,R=1000,M="rgba(255,255,255,.7)",st=mstats(k),pv=mstats(prevK(k)),y0=k.slice(0,4);
+  function f(s){return document.fonts?document.fonts.load(s):0}
+  function go(){
+    var c=cv.getContext("2d");c.clearRect(0,0,1080,1080);
+    rr(c,30,30,1020,1020,64);c.fillStyle="rgba(15,22,36,.8)";c.fill();c.lineWidth=3;c.strokeStyle="rgba(255,255,255,.22)";c.stroke();
+    function tx(s,x,y,sz,wt,fam,fill,al){c.font=wt+" "+sz+"px "+fam;c.fillStyle=fill;c.textAlign=al||"left";c.fillText(s,x,y)}
+    function big(s,x,y,w,sz){c.font="700 "+sz+"px "+H;while(c.measureText(s).width>w&&sz>30){sz-=4;c.font="700 "+sz+"px "+H}tx(s,x,y,sz,700,H,"#fff")}
+    tx("Resumo do mês",X,128,40,600,B,HEX.gym);
+    var mn=mName(k);tx(mn.charAt(0).toUpperCase()+mn.slice(1)+" de "+y0,X,176,32,400,B,M);
+    big(st.n+(st.n===1?" treino":" treinos"),X,320,920,150);
+    [[String(st.days),st.days===1?"Dia treinado":"Dias treinados"],[st.min?fdur(st.min):"—","Tempo total"],[st.vol?st.vol.toLocaleString("pt-BR")+" kg":"—","Volume na academia"]].forEach(function(s,i){var w=920/3,x=X+i*w;big(s[0],x,480,w-24,84);tx(s[1],x,520,28,400,B,M)});
+    tx("Por tipo",X,620,34,600,B,"#fff");
+    var ks=["gym","bjj","free"],mx=Math.max(1,st.by.gym,st.by.bjj,st.by.free);
+    ks.forEach(function(t,i){var y=676+i*86,n=st.by[t];tx(tn(t),X,y,36,600,B,"#fff");tx(n+(n===1?" treino":" treinos"),R,y,32,400,B,M,"right");rr(c,X,y+14,920,16,8);c.fillStyle="rgba(255,255,255,.18)";c.fill();if(n){rr(c,X,y+14,Math.max(16,920*n/mx),16,8);c.fillStyle=HEX[t];c.fill()}});
+    tx(cmpTxt(st.n,pv.n,prevK(k)),X,1000,30,400,B,"rgba(255,255,255,.6)");
+    cv.toBlob(function(b){cardB=b});
+  }
+  Promise.all([f('700 40px "Barlow Condensed"'),f("600 30px Barlow")]).then(go,go);
+}
+function monthView(){
+  var k=monthK||iso(new Date()).slice(0,7),st=mstats(k),pk=prevK(k),pv=mstats(pk),mn=mName(k),mx=Math.max(1,st.by.gym,st.by.bjj,st.by.free);
+  cardB=null;cardName="resumo-"+k+".png";setTimeout(function(){var cv=document.getElementById("card");if(cv)drawMonth(k,cv)},0);
+  var bars=["gym","bjj","free"].map(function(t){var n=st.by[t];return'<div class="bar"><div><span>'+esc(tn(t))+'</span><span class="sub">'+n+(n===1?" treino":" treinos")+'</span></div><span class="trk"><i style="width:'+Math.round(n/mx*100)+"%;background:"+T[t].c+'"></i></span></div>'}).join("");
+  return'<button class="back" data-a="go" data-v="home">‹ Voltar</button><h1>Resumo de '+mn+'</h1><p class="sub">'+k.slice(0,4)+" · "+cmpTxt(st.n,pv.n,pk)+'</p>'+
+    '<canvas id="card" width="1080" height="1080" style="width:100%;height:auto;display:block;margin-top:14px;border-radius:20px;background:repeating-conic-gradient(var(--line) 0% 25%,var(--surface) 0% 50%) 50%/24px 24px"></canvas><div class="two" style="margin-top:12px"><button class="chip" style="--c:var(--gym)" aria-pressed="true" data-a="share">Compartilhar</button><button class="chip" style="--c:var(--gym)" aria-pressed="false" data-a="saveImg">Salvar imagem</button></div>'+
+    '<div class="stats">'+stat("Treinos",st.n)+stat("Dias treinados",st.days)+stat("Tempo total",st.min?fdur(st.min):"—")+stat("Volume na academia",st.vol?st.vol.toLocaleString("pt-BR")+" kg":"—")+"</div><h2>Por tipo</h2>"+bars+
+    '<button class="save" style="--c:var(--gym)" data-a="go" data-v="home">Concluir</button>';
 }
 function summary(){
   var l=sumLog;if(!l)return home();
-  cardB=null;setTimeout(function(){var cv=document.getElementById("card");if(cv)drawCard(l,cv)},0);
+  cardB=null;cardName="treino-"+l.date+".png";setTimeout(function(){var cv=document.getElementById("card");if(cv)drawCard(l,cv)},0);
   var n=l.type!=="gym"&&l.note?"<h2>O que foi feito</h2><p>"+esc(l.note).replace(/\n/g,"<br>")+"</p>":"";
   return'<h1>Treino concluído</h1><canvas id="card" width="1080" height="1080" style="width:100%;height:auto;display:block;margin-top:14px;border-radius:20px;background:repeating-conic-gradient(var(--line) 0% 25%,var(--surface) 0% 50%) 50%/24px 24px"></canvas><div class="two" style="margin-top:12px"><button class="chip" style="--c:var(--gym)" aria-pressed="true" data-a="share">Compartilhar</button><button class="chip" style="--c:var(--gym)" aria-pressed="false" data-a="saveImg">Salvar imagem</button></div>'+n+'<button class="save" style="--c:'+T[l.type].c+'" data-a="go" data-v="'+sumBack+'">'+(sumBack==="history"?"Voltar ao histórico":"Concluir")+"</button>";
 }
@@ -504,11 +549,12 @@ document.addEventListener("click",function(e){
   else if(a==="cp"){if(cpk===v){var p2=v.split(",");state.routines[+p2[1]].exs=JSON.parse(JSON.stringify(state.routines[+p2[0]].exs));cpk="";rtab=+p2[1];save();render();toast("Rotina copiada")}else{cpk=v;render()}}
   else if(a==="bkSave"){try{download(new Blob([JSON.stringify(state,null,1)],{type:"application/json"}),"treinos-backup-"+iso(new Date())+".json");toast("Backup salvo")}catch(x){toast("Não foi possível baixar o backup")}}
   else if(a==="selDay"){selD=v;render()}
-  else if(a==="share"){if(!cardB)return toast("Aguarde a imagem carregar");var fl=new File([cardB],"treino-"+sumLog.date+".png",{type:"image/png"});if(navigator.canShare&&navigator.canShare({files:[fl]}))navigator.share({files:[fl],title:"Treino concluído"}).catch(function(e){if(e&&e.name!=="AbortError")showImg()});else showImg()}
+  else if(a==="share"){if(!cardB)return toast("Aguarde a imagem carregar");var fl=new File([cardB],cardName,{type:"image/png"});if(navigator.canShare&&navigator.canShare({files:[fl]}))navigator.share({files:[fl],title:"Treino concluído"}).catch(function(e){if(e&&e.name!=="AbortError")showImg()});else showImg()}
   else if(a==="saveImg")saveImg()
   else if(a==="skipLogin"){try{localStorage.setItem(SKIPK,"1")}catch(e){}go("home");toast("Você pode entrar depois em Ajustes")}
   else if(/^sb/.test(a))sbAuth(a);
   else if(a==="fav"){cfg().fav=v;save();render();toast(v?tn(v)+" em destaque":"Sem destaque")}
+  else if(a==="month"){monthK=v;view="month";tab="home";render();window.scrollTo(0,0)}
   else if(a==="sum"){sumLog=state.logs.filter(function(l){return String(l.id)===v})[0];sumBack="history";view="summary";tab="history";render();window.scrollTo(0,0)}
   else if(a==="rAdd"||a==="rSub"){var dl=a==="rAdd"?15000:-15000,fin=rest.end-Date.now()<=0;if(fin){if(dl<0)return;rest.end=Date.now()+dl;clearInterval(rest.iv);rest.iv=setInterval(tick,250)}else rest.end+=dl;tick()}
   else if(a==="rSkip"){clearInterval(rest.iv);rest.end=0;document.getElementById("rest").hidden=true}
