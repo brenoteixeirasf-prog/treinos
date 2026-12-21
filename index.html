@@ -45,6 +45,9 @@ button{cursor:pointer}
 .opt div{padding:16px}
 .opt .big{font-size:28px;line-height:1.05;display:block;color:var(--ink)}
 .opt span{color:var(--muted)}
+.opt.fav{background:var(--c);border-color:var(--c)}
+.opt.fav .big,.opt.fav span{color:var(--on)}
+.opt.fav span.tag{display:inline-block;font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;opacity:.85;margin-bottom:2px}
 .back{background:none;border:0;padding:6px 0;color:var(--muted);margin-bottom:6px}
 label.f{display:block;margin:16px 0 6px;font-weight:600}
 input[type=text],input[type=password],input[type=number],input[type=date],input[type=time],select,textarea{width:100%;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:11px 12px}
@@ -107,6 +110,7 @@ nav button[aria-current="page"]{color:var(--ink);box-shadow:inset 0 3px 0 var(--
 <button data-a="go" data-v="home">Hoje</button>
 <button data-a="go" data-v="routines">Rotinas</button>
 <button data-a="go" data-v="history">Histórico</button>
+<button data-a="go" data-v="settings">Ajustes</button>
 </nav>
 <div id="toast" role="status"></div>
 <script src="vendor/supabase.js"></script>
@@ -152,7 +156,7 @@ function startRest(sec){
 }
 
 function go(v){
-  view=v;tab=["home","routines","history"].indexOf(v)>-1?v:"home";delId=null;cpk="";
+  view=v;tab=["home","routines","history","settings"].indexOf(v)>-1?v:"home";delId=null;cpk="";
   var d=selD||iso(new Date());
   if(v==="gym")draft={date:d,start:d===iso(new Date())?nowT(0):"",end:"",rid:0,items:fromRoutine(0)};
   if(v==="bjj")draft={date:d,start:nowT(60),end:nowT(0),note:""};
@@ -160,7 +164,7 @@ function go(v){
   render();window.scrollTo(0,0);
 }
 function render(){
-  app.innerHTML={home:home,gym:gymForm,bjj:bjjForm,free:freeForm,routines:routinesView,history:history,summary:summary}[view]();
+  app.innerHTML={home:home,gym:gymForm,bjj:bjjForm,free:freeForm,routines:routinesView,history:history,settings:settingsView,summary:summary}[view]();
   document.querySelectorAll("nav button").forEach(function(b){b.setAttribute("aria-current",b.dataset.v===tab?"page":"false")});
 }
 function sum(ds,c){
@@ -191,8 +195,10 @@ function home(){
     days+='<button class="day'+(k===sd?" today":"")+'" data-a="selDay" data-v="'+k+'" aria-pressed="'+(k===sd)+'"><small>'+d.toLocaleDateString("pt-BR",{weekday:"short"}).replace(".","")+"</small><b>"+d.getDate()+'</b><div class="dots">'+ls.map(function(l){return'<span class="dot" style="background:'+T[l.type].c+'"></span>'}).join("")+"</div></button>";
   }
   var td=state.logs.filter(function(l){return l.date===sd}).sort(function(a,b){return a.id-b.id});
-  var opts=[["gym","Academia","Escolha a rotina e conclua as séries"],["bjj","Jiu-jítsu","Início, fim e o que foi treinado"],["free","Treino livre","Qualquer outro exercício do dia"]].map(function(o){
-    return'<button class="opt" data-a="go" data-v="'+o[0]+'"><i style="background:'+T[o[0]].c+'"></i><div><span class="big">'+o[1]+"</span><span>"+o[2]+"</span></div></button>"}).join("");
+  var fav=cfg().fav,ol=[["gym","Academia","Escolha a rotina e conclua as séries"],["bjj","Jiu-jítsu","Início, fim e o que foi treinado"],["free","Treino livre","Qualquer outro exercício do dia"]];
+  ol.sort(function(a,b){return(b[0]===fav)-(a[0]===fav)});
+  var opts=ol.map(function(o){var f=o[0]===fav;
+    return'<button class="opt'+(f?" fav":"")+'" style="--c:'+T[o[0]].c+'" data-a="go" data-v="'+o[0]+'"><i style="background:'+T[o[0]].c+'"></i><div>'+(f?'<span class="tag">Em destaque</span>':"")+'<span class="big">'+o[1]+"</span><span>"+o[2]+"</span></div></button>"}).join("");
   return'<h1>'+(past?"Outro dia":"Hoje")+'</h1><p class="sub">'+fmt(sd,{weekday:"long",day:"numeric",month:"long"})+'</p><div class="week">'+days+'</div><label class="f" for="pd">Esqueceu um treino? Escolha outra data</label><input type="date" id="pd" max="'+today+'" value="'+sd+'">'+(past?'<button class="link" data-a="selDay" data-v="">Voltar para hoje</button>':"")+'<p class="sub">'+count+(count===1?" treino":" treinos")+" nos últimos 7 dias</p>"+
     (td.length?"<h2>"+(past?"Feito neste dia":"Feito hoje")+"</h2>"+td.map(function(l){return logHtml(l,false)}).join(""):"")+"<h2>"+(past?"Adicionar treino neste dia":"Adicionar treino")+"</h2>"+opts;
 }
@@ -214,6 +220,12 @@ function bjjForm(){
 }
 function freeForm(){
   return head("free")+'<label class="f" for="title">O que você fez?</label><input type="text" id="title" data-f="title" placeholder="Ex.: corrida, natação, funcional" value="'+esc(draft.title)+'">'+timeFields()+'<label class="f" for="note">Anotações</label><textarea id="note" data-f="note" placeholder="Como foi, distância, séries…">'+esc(draft.note)+'</textarea><button class="save" style="--c:var(--free)" data-a="save">Salvar treino</button>';
+}
+function cfg(){if(!state.cfg||typeof state.cfg!=="object")state.cfg={};return state.cfg}
+function settingsView(){
+  var fav=cfg().fav||"",ch=[["gym","Academia"],["bjj","Jiu-jítsu"],["free","Treino livre"],["","Nenhum"]].map(function(o){
+    return'<button class="chip" style="--c:'+(o[0]?T[o[0]].c:"var(--ink)")+'" aria-pressed="'+(fav===o[0])+'" data-a="fav" data-v="'+o[0]+'">'+o[1]+"</button>"}).join("");
+  return'<h1>Ajustes</h1><p class="sub">Preferências do app neste aparelho.</p><div class="card" style="margin-top:18px"><h2 style="font-size:18px;margin:0 0 6px">Treino em destaque</h2><p class="sub" style="margin:0 0 12px">Aparece primeiro e destacado na aba Hoje. Escolha o que você faz mais.</p><div class="chips" role="radiogroup" aria-label="Treino em destaque">'+ch+"</div></div>";
 }
 function routinesView(){
   var cards=state.routines.map(function(r,ri){
@@ -454,6 +466,7 @@ document.addEventListener("click",function(e){
   else if(a==="share"){if(!cardB)return toast("Aguarde a imagem carregar");var fl=new File([cardB],"treino-"+sumLog.date+".png",{type:"image/png"});if(navigator.canShare&&navigator.canShare({files:[fl]}))navigator.share({files:[fl],title:"Treino concluído"}).catch(function(e){if(e&&e.name!=="AbortError")showImg()});else showImg()}
   else if(a==="saveImg")saveImg()
   else if(/^sb/.test(a))sbAuth(a);
+  else if(a==="fav"){cfg().fav=v;save();render();toast(v?T[v].n+" em destaque":"Sem destaque")}
   else if(a==="sum"){sumLog=state.logs.filter(function(l){return String(l.id)===v})[0];sumBack="history";view="summary";tab="history";render();window.scrollTo(0,0)}
   else if(a==="rAdd"||a==="rSub"){var dl=a==="rAdd"?15000:-15000,fin=rest.end-Date.now()<=0;if(fin){if(dl<0)return;rest.end=Date.now()+dl;clearInterval(rest.iv);rest.iv=setInterval(tick,250)}else rest.end+=dl;tick()}
   else if(a==="rSkip"){clearInterval(rest.iv);rest.end=0;document.getElementById("rest").hidden=true}
