@@ -126,7 +126,7 @@ A(),
 function mig(p){p.routines.forEach(function(r){r.exs.forEach(function(e){if(e.sets===undefined){var m=/(\d+)\s*x\s*(\d+)/i.exec(e.s||"");e.sets=m?+m[1]:3;e.reps=m?m[2]:"10";e.kg=e.kg||"";e.rest=e.rest||90;delete e.s}})});if(!p.seed){p.routines[0]=A();p.seed=1}return p}
 function load(){try{var r=localStorage.getItem(KEY);if(r){var p=JSON.parse(r);if(p&&p.routines&&p.logs)return mig(p)}}catch(e){}return mem||defaults()}
 function save(){mem=state;try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){toast("Não foi possível salvar neste aparelho")}afterSave()}
-var state=load(),rtab=0,cpk="",sumLog=null,cardB=null,selD="",sumBack="home",view="home",tab="home",draft=null,delId=null,app=document.getElementById("app"),rest={end:0,iv:null,ctx:null};
+var state=load(),rtab=0,cpk="",rmk="",sumLog=null,cardB=null,selD="",sumBack="home",view="home",tab="home",draft=null,delId=null,app=document.getElementById("app"),rest={end:0,iv:null,ctx:null};
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function pad(n){return String(n).padStart(2,"0")}
 function iso(d){return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())}
@@ -156,7 +156,7 @@ function startRest(sec){
 }
 
 function go(v){
-  view=v;tab=["home","routines","history","settings"].indexOf(v)>-1?v:"home";delId=null;cpk="";
+  view=v;tab=["home","routines","history","settings"].indexOf(v)>-1?v:"home";delId=null;cpk="";rmk="";
   var d=selD||iso(new Date());
   if(v==="gym")draft={date:d,start:d===iso(new Date())?nowT(0):"",end:"",rid:0,items:fromRoutine(0)};
   if(v==="bjj")draft={date:d,start:nowT(60),end:nowT(0),note:""};
@@ -235,13 +235,15 @@ function settingsView(){
     return'<button class="chip" style="--c:'+(o[0]?T[o[0]].c:"var(--ink)")+'" aria-pressed="'+(fav===o[0])+'" data-a="fav" data-v="'+o[0]+'">'+o[1]+"</button>"}).join("");
   return'<h1>Ajustes</h1><p class="sub">Preferências, conta e backup. Com a conta conectada, os nomes e o destaque valem em todos os seus aparelhos.</p>'+namesCard()+'<div class="card"><h2 style="font-size:18px;margin:0 0 6px">Treino em destaque</h2><p class="sub" style="margin:0 0 12px">Aparece primeiro e destacado na aba Hoje. Escolha o que você faz mais.</p><div class="chips" role="radiogroup" aria-label="Treino em destaque">'+ch+"</div></div>"+acct()+bk();
 }
+var MAXR=12;
+function nextRName(){for(var i=0;i<26;i++){var n="Treino "+String.fromCharCode(65+i);if(!state.routines.some(function(r){return r.name===n}))return n}return"Rotina "+(state.routines.length+1)}
 function routinesView(){
   var cards=state.routines.map(function(r,ri){
     var rows=r.exs.map(function(e,ei){
       var a=' data-r="'+ri+'" data-e="'+ei+'"';
       return'<div class="exe"><div class="row"><input type="text" aria-label="Nome do exercício" placeholder="Nome do exercício"'+a+' data-f="n" value="'+esc(e.n)+'"><button class="rm" aria-label="Subir exercício" data-a="mvEx" data-v="'+ri+","+ei+',-1">↑</button><button class="rm" aria-label="Descer exercício" data-a="mvEx" data-v="'+ri+","+ei+',1">↓</button><button class="rm" aria-label="Remover exercício" data-a="rmEx" data-v="'+ri+","+ei+'">✕</button></div><div class="two" style="margin-top:8px"><select aria-label="Tipo de exercício"'+a+' data-f="type"><option value="">Musculação</option><option value="cardio"'+(e.type==="cardio"?" selected":"")+'>Cardio</option></select>'+(e.type==="cardio"?"<span></span>":'<select aria-label="Músculo principal"'+a+' data-f="muscle"><option value="">Músculo: automático'+(guess(e.n)?" ("+guess(e.n)+")":"")+'</option>'+MU.map(function(m){return"<option"+(e.muscle===m?" selected":"")+">"+m+"</option>"}).join("")+"</select>")+'</div><div class="g4"><label>Séries<input type="number" inputmode="numeric" min="1"'+a+' data-f="sets" value="'+esc(e.sets)+'"></label><label>'+(e.type==="cardio"?"Km":"Kg")+'<input type="text" inputmode="decimal"'+a+' data-f="kg" value="'+esc(e.kg)+'"></label><label>'+(e.type==="cardio"?"Tempo":"Reps")+'<input type="text" inputmode="'+(e.type==="cardio"?"text":"numeric")+'"'+a+' data-f="reps" value="'+esc(e.reps)+'"></label><label>Descanso (s)<input type="number" inputmode="numeric" min="0"'+a+' data-f="rest" value="'+esc(e.rest)+'"></label></div></div>'}).join("");
-    return'<div class="card"'+(ri===rtab?"":" hidden")+'><label class="f" style="margin-top:0">Nome da rotina</label><input type="text" data-r="'+ri+'" data-f="name" value="'+esc(r.name)+'">'+rows+'<button class="link" data-a="addEx" data-v="'+ri+'">+ Adicionar exercício</button><h2 style="font-size:18px;margin-top:20px">Copiar esta rotina para</h2><div class="chips">'+state.routines.map(function(o,oi){if(oi===ri)return"";var k=ri+","+oi;return'<button class="chip" style="--c:var(--bjj)" aria-pressed="'+(cpk===k)+'" data-a="cp" data-v="'+k+'">'+(cpk===k?"Substituir "+esc(o.name)+"?":esc(o.name))+"</button>"}).join("")+'</div></div>'}).join("");
-  return'<h1>Rotinas</h1><p class="sub">Defina séries, carga, repetições e descanso de cada exercício. O timer começa quando você conclui uma série. Tudo é salvo sozinho.</p><div class="chips" style="margin:16px 0" role="tablist">'+state.routines.map(function(r,i){return'<button class="chip" style="--c:var(--gym)" role="tab" aria-selected="'+(i===rtab)+'" aria-pressed="'+(i===rtab)+'" data-a="rtab" data-v="'+i+'">'+esc(r.name||"Rotina "+(i+1))+"</button>"}).join("")+"</div>"+cards;
+    return'<div class="card"'+(ri===rtab?"":" hidden")+'><label class="f" style="margin-top:0">Nome da rotina</label><input type="text" data-r="'+ri+'" data-f="name" value="'+esc(r.name)+'">'+rows+'<button class="link" data-a="addEx" data-v="'+ri+'">+ Adicionar exercício</button><h2 style="font-size:18px;margin-top:20px">Copiar esta rotina para</h2><div class="chips">'+state.routines.map(function(o,oi){if(oi===ri)return"";var k=ri+","+oi;return'<button class="chip" style="--c:var(--bjj)" aria-pressed="'+(cpk===k)+'" data-a="cp" data-v="'+k+'">'+(cpk===k?"Substituir "+esc(o.name)+"?":esc(o.name))+"</button>"}).join("")+'</div>'+(state.routines.length>1?'<button class="link" style="margin-top:18px'+(rmk===String(ri)?';border-color:var(--bjj);color:var(--bjj)':'')+'" data-a="rmR" data-v="'+ri+'">'+(rmk===String(ri)?"Confirmar: excluir "+esc(r.name||"Rotina "+(ri+1))+"?":"Excluir esta rotina")+"</button>":"")+'</div>'}).join("");
+  return'<h1>Rotinas</h1><p class="sub">Defina séries, carga, repetições e descanso de cada exercício. O timer começa quando você conclui uma série. Tudo é salvo sozinho.</p><div class="chips" style="margin:16px 0" role="tablist">'+state.routines.map(function(r,i){return'<button class="chip" style="--c:var(--gym)" role="tab" aria-selected="'+(i===rtab)+'" aria-pressed="'+(i===rtab)+'" data-a="rtab" data-v="'+i+'">'+esc(r.name||"Rotina "+(i+1))+"</button>"}).join("")+(state.routines.length<MAXR?'<button class="chip" style="min-width:44px;font-weight:700" aria-label="Adicionar rotina" data-a="addR">+</button>':"")+"</div>"+cards;
 }
 function history(){
   if(!state.logs.length)return'<h1>Histórico</h1><p class="sub">Nenhum treino registrado ainda. Marque o primeiro na aba Hoje.</p>';
@@ -477,7 +479,9 @@ document.addEventListener("click",function(e){
     if(String(delId)===v){state.logs=state.logs.filter(function(l){return String(l.id)!==v});delId=null;save()}else delId=v;
     render();
   }
-  else if(a==="rtab"){rtab=+v;cpk="";render()}
+  else if(a==="rtab"){rtab=+v;cpk="";rmk="";render()}
+  else if(a==="addR"){if(state.routines.length>=MAXR)return;state.routines.push({name:nextRName(),exs:[]});rtab=state.routines.length-1;cpk="";rmk="";save();render();toast(state.routines[rtab].name+" criado")}
+  else if(a==="rmR"){if(rmk===v&&state.routines.length>1){var nm0=state.routines[+v].name;state.routines.splice(+v,1);rtab=Math.min(+v,state.routines.length-1);rmk="";cpk="";save();render();toast((nm0||"Rotina")+" excluída")}else{rmk=v;render()}}
   else if(a==="mvEx"){var mv=v.split(","),xs=state.routines[+mv[0]].exs,i0=+mv[1],i1=i0+ +mv[2];if(i1>=0&&i1<xs.length){var tp=xs[i0];xs[i0]=xs[i1];xs[i1]=tp;save();render()}}
   else if(a==="cp"){if(cpk===v){var p2=v.split(",");state.routines[+p2[1]].exs=JSON.parse(JSON.stringify(state.routines[+p2[0]].exs));cpk="";rtab=+p2[1];save();render();toast("Rotina copiada")}else{cpk=v;render()}}
   else if(a==="bkSave"){try{download(new Blob([JSON.stringify(state,null,1)],{type:"application/json"}),"treinos-backup-"+iso(new Date())+".json");toast("Backup salvo")}catch(x){toast("Não foi possível baixar o backup")}}
