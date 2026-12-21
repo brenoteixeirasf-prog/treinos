@@ -1,6 +1,6 @@
 // Service worker: guarda o app para funcionar sem internet.
 // Ao mudar qualquer arquivo do app, aumente a versão abaixo.
-const VERSION = 'treinos-v1.3.0';
+const VERSION = 'treinos-v1.4.0';
 const ASSETS = [
   './', './index.html', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png',

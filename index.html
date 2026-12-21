@@ -233,7 +233,7 @@ function namesCard(){
 function settingsView(){
   var fav=cfg().fav||"",ch=[["gym",esc(tn("gym"))],["bjj",esc(tn("bjj"))],["free",esc(tn("free"))],["","Nenhum"]].map(function(o){
     return'<button class="chip" style="--c:'+(o[0]?T[o[0]].c:"var(--ink)")+'" aria-pressed="'+(fav===o[0])+'" data-a="fav" data-v="'+o[0]+'">'+o[1]+"</button>"}).join("");
-  return'<h1>Ajustes</h1><p class="sub">Preferências, conta e backup.</p>'+namesCard()+'<div class="card"><h2 style="font-size:18px;margin:0 0 6px">Treino em destaque</h2><p class="sub" style="margin:0 0 12px">Aparece primeiro e destacado na aba Hoje. Escolha o que você faz mais.</p><div class="chips" role="radiogroup" aria-label="Treino em destaque">'+ch+"</div></div>"+acct()+bk();
+  return'<h1>Ajustes</h1><p class="sub">Preferências, conta e backup. Com a conta conectada, os nomes e o destaque valem em todos os seus aparelhos.</p>'+namesCard()+'<div class="card"><h2 style="font-size:18px;margin:0 0 6px">Treino em destaque</h2><p class="sub" style="margin:0 0 12px">Aparece primeiro e destacado na aba Hoje. Escolha o que você faz mais.</p><div class="chips" role="radiogroup" aria-label="Treino em destaque">'+ch+"</div></div>"+acct()+bk();
 }
 function routinesView(){
   var cards=state.routines.map(function(r,ri){
@@ -300,10 +300,10 @@ function drawCard(l,cv){
 }
 /* ===== Login e sincronização (Supabase). O localStorage continua sendo a cópia principal e funciona offline. ===== */
 var SB_URL="https://lpwzsytmpgxtlrfyjiky.supabase.co",SB_KEY="sb_publishable_SQHjiZ77Xskht4JtL9xTig_r-Lr3xSH"; // chave pública (publishable): pode ficar no app; os dados são protegidos pelo RLS
-var SMK="treinos-sync",sb=null,sess=null,sy={busy:false,again:false,at:0,err:"",recovery:false},sm=loadSM(),lastRJ=JSON.stringify(state.routines),syT=0;
+var SMK="treinos-sync",sb=null,sess=null,sy={busy:false,again:false,at:0,err:"",recovery:false},sm=loadSM(),lastRJ=JSON.stringify(state.routines),lastCJ=JSON.stringify(state.cfg||{}),syT=0;
 function loadSM(){try{return JSON.parse(localStorage.getItem(SMK))||{}}catch(e){return{}}}
 function saveSM(){try{localStorage.setItem(SMK,JSON.stringify(sm))}catch(e){}}
-function afterSave(){var rj=JSON.stringify(state.routines);if(rj!==lastRJ){lastRJ=rj;sm.rAt=Date.now();saveSM()}queueSync(1500)}
+function afterSave(){var rj=JSON.stringify(state.routines),cj=JSON.stringify(state.cfg||{});if(rj!==lastRJ){lastRJ=rj;sm.rAt=Date.now();saveSM()}if(cj!==lastCJ){lastCJ=cj;sm.cAt=Date.now();saveSM()}queueSync(1500)}
 function queueSync(ms){if(!sb||!sess)return;clearTimeout(syT);syT=setTimeout(doSync,ms||0)}
 function sbMsg(e){var m=(e&&(e.message||e.error_description||e.msg))||String(e||"");
   if(/invalid login/i.test(m))return"E-mail ou senha incorretos.";
@@ -317,13 +317,28 @@ function sbRender(force){
   if(view==="home"||view==="history")return render();
   if(view==="routines"||view==="settings"){var a=document.activeElement;if(force||!a||!app.contains(a)||!/INPUT|TEXTAREA|SELECT/.test(a.tagName))render()}
 }
+function syncDoc(tbl,k,get,set,uid){
+  return sb.from(tbl).select("data,updated_at").then(function(r){
+    if(r.error)throw r.error;
+    var rem=r.data&&r.data[0],cur=JSON.stringify(get()),J=sm[k+"Json"],at=sm[k+"At"]||0,dirty=J!==undefined&&cur!==J,take=false;
+    var has=rem&&rem.data&&(Array.isArray(rem.data)?rem.data.length:typeof rem.data==="object"&&Object.keys(rem.data).length);
+    if(has){
+      if(J===undefined)take=true;
+      else if(dirty)take=Date.parse(rem.updated_at)>at;
+      else take=JSON.stringify(rem.data)!==cur;
+    }
+    if(take){set(rem.data);sm[k+"Json"]=JSON.stringify(rem.data);return true}
+    if(!rem||dirty||J===undefined)return sb.from(tbl).upsert({user_id:uid,data:get(),updated_at:new Date(Math.max(at,1)).toISOString()},{onConflict:"user_id"}).then(function(u){if(u.error)throw u.error;sm[k+"Json"]=cur;return false});
+    sm[k+"Json"]=cur;return false;
+  });
+}
 function doSync(){
   if(!sb||!sess)return Promise.resolve();
   if(sy.busy){sy.again=true;return Promise.resolve()}
   if(!navigator.onLine){sy.err="offline";sbRender();return Promise.resolve()}
   sy.busy=true;sy.err="";sbRender();
   var uid=sess.user.id,changed=false,rChanged=false;
-  if(sm.uid!==uid){sm={uid:uid,known:{},rAt:sm.rAt||0}}
+  if(sm.uid!==uid){sm={uid:uid,known:{},rAt:sm.rAt||0,cAt:sm.cAt||0}}
   sm.known=sm.known||{};
   return sb.from("logs").select("id,data,deleted").then(function(r){
     if(r.error)throw r.error;
@@ -340,20 +355,16 @@ function doSync(){
     return (rows.length?sb.from("logs").upsert(rows,{onConflict:"user_id,id"}):Promise.resolve({})).then(function(u){
       if(u.error)throw u.error;
       rows.forEach(function(x){if(x.deleted)delete sm.known[x.id];else sm.known[x.id]=1});
-      return sb.from("routines").select("data,updated_at");
     });
-  }).then(function(r){
-    if(r.error)throw r.error;
-    var rem=r.data&&r.data[0],rj=JSON.stringify(state.routines),dirty=sm.rJson!==undefined&&rj!==sm.rJson,take=false;
-    if(rem&&rem.data&&rem.data.length){
-      if(sm.rJson===undefined)take=true;
-      else if(dirty)take=Date.parse(rem.updated_at)>(sm.rAt||0);
-      else take=JSON.stringify(rem.data)!==rj;
-    }
-    if(take){state.routines=rem.data;lastRJ=sm.rJson=JSON.stringify(rem.data);if(rtab>=state.routines.length)rtab=0;rChanged=changed=true;return}
-    if(!rem||dirty||sm.rJson===undefined)return sb.from("routines").upsert({user_id:uid,data:state.routines,updated_at:new Date(Math.max(sm.rAt||0,1)).toISOString()},{onConflict:"user_id"}).then(function(u){if(u.error)throw u.error;sm.rJson=rj});
-    sm.rJson=rj;
   }).then(function(){
+    return syncDoc("routines","r",function(){return state.routines},function(d){state.routines=d;lastRJ=JSON.stringify(d);if(rtab>=state.routines.length)rtab=0},uid);
+  }).then(function(t){
+    if(t)changed=true;
+    return syncDoc("settings","c",cfg,function(d){state.cfg=d;lastCJ=JSON.stringify(d)},uid).catch(function(e){
+      // Tabela settings ainda não criada no Supabase: segue sem sincronizar nomes e destaque.
+      if(e&&(e.code==="PGRST205"||e.code==="42P01"||/settings/.test(e.message||"")))return false;throw e});
+  }).then(function(t){
+    if(t)changed=true;
     sy.at=Date.now();
     if(changed){mem=state;try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
   }).catch(function(e){sy.err=navigator.onLine?sbMsg(e):"offline"}).then(function(){
@@ -372,7 +383,7 @@ function acct(){
 function sbVal(id){var e=document.getElementById(id);return e?e.value.trim():""}
 function sbAuth(a){
   if(a==="sbSync")return doSync().then(function(){if(!sy.err)toast("Sincronizado");else if(sy.err==="offline")toast("Sem internet agora")});
-  if(a==="sbOut")return sb.auth.signOut({scope:"local"}).catch(function(){}).then(function(){sess=null;sm={rAt:sm.rAt};saveSM();render();toast("Você saiu. Os treinos continuam neste aparelho.")});
+  if(a==="sbOut")return sb.auth.signOut({scope:"local"}).catch(function(){}).then(function(){sess=null;sm={rAt:sm.rAt,cAt:sm.cAt};saveSM();render();toast("Você saiu. Os treinos continuam neste aparelho.")});
   if(a==="sbNew"){var np=document.getElementById("sbN").value;if(np.length<6)return toast("A senha precisa ter pelo menos 6 caracteres");return sb.auth.updateUser({password:np}).then(function(r){if(r.error)throw r.error;sy.recovery=false;render();toast("Senha alterada")}).catch(function(e){toast(sbMsg(e))})}
   var em=sbVal("sbE"),pw=document.getElementById("sbP").value;
   if(!/^\S+@\S+\.\S+$/.test(em))return toast("Digite um e-mail válido");
