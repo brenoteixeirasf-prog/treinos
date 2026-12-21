@@ -279,7 +279,7 @@ function drawCard(l,cv){
   Promise.all([f('700 40px "Barlow Condensed"'),f("600 30px Barlow")]).then(go,go);
 }
 /* ===== Login e sincronização (Supabase). O localStorage continua sendo a cópia principal e funciona offline. ===== */
-var SB_URL="",SB_KEY="";
+var SB_URL="https://lpwzsytmpgxtlrfyjiky.supabase.co",SB_KEY="sb_publishable_SQHjiZ77Xskht4JtL9xTig_r-Lr3xSH"; // chave pública (publishable): pode ficar no app; os dados são protegidos pelo RLS
 var SMK="treinos-sync",sb=null,sess=null,sy={busy:false,again:false,at:0,err:"",recovery:false},sm=loadSM(),lastRJ=JSON.stringify(state.routines),syT=0;
 function loadSM(){try{return JSON.parse(localStorage.getItem(SMK))||{}}catch(e){return{}}}
 function saveSM(){try{localStorage.setItem(SMK,JSON.stringify(sm))}catch(e){}}
