@@ -444,9 +444,16 @@ function showImg(){
   o.querySelector("button").onclick=function(){o.remove()};
   document.body.appendChild(o);
 }
+function isIOS(){return/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1)}
 function saveImg(){
   if(!cardB)return toast("Aguarde a imagem carregar");
-  try{download(cardB,cardName);toast("Imagem salva")}catch(e){showImg()}
+  // iPhone: o download vai para o app Arquivos; a tela de compartilhar tem "Salvar Imagem", que vai para o Fotos.
+  if(isIOS()){
+    var fl=new File([cardB],cardName,{type:"image/png"});
+    if(navigator.canShare&&navigator.canShare({files:[fl]})){toast("Toque em “Salvar Imagem” para ir para o Fotos");navigator.share({files:[fl]}).catch(function(e){if(e&&e.name!=="AbortError")showImg()});return}
+    return showImg();
+  }
+  try{download(cardB,cardName);toast("Imagem salva em Downloads. Ela aparece na galeria.")}catch(e){showImg()}
 }
 var cardName="treino.png",monthK="";
 var HEX={gym:"#6C97E0",bjj:"#E8707A",free:"#E0B04E"};
