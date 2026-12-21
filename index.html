@@ -47,7 +47,7 @@ button{cursor:pointer}
 .opt span{color:var(--muted)}
 .back{background:none;border:0;padding:6px 0;color:var(--muted);margin-bottom:6px}
 label.f{display:block;margin:16px 0 6px;font-weight:600}
-input[type=text],input[type=number],input[type=date],input[type=time],select,textarea{width:100%;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:11px 12px}
+input[type=text],input[type=password],input[type=number],input[type=date],input[type=time],select,textarea{width:100%;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:11px 12px}
 textarea{min-height:130px;resize:vertical}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .chips{display:flex;gap:8px;flex-wrap:wrap}
@@ -109,6 +109,7 @@ nav button[aria-current="page"]{color:var(--ink);box-shadow:inset 0 3px 0 var(--
 <button data-a="go" data-v="history">Histórico</button>
 </nav>
 <div id="toast" role="status"></div>
+<script src="vendor/supabase.js"></script>
 <script>
 var KEY="treinos-v1",mem=null;
 var T={gym:{n:"Academia",c:"var(--gym)"},bjj:{n:"Jiu-jítsu",c:"var(--bjj)"},free:{n:"Treino livre",c:"var(--free)"}};
@@ -120,7 +121,7 @@ A(),
 {name:"Treino C",exs:[X("Agachamento",4,10,120),X("Leg press",3,12,90),X("Cadeira extensora",3,12,60),X("Panturrilha",4,15,45)]}],logs:[],seed:1}}
 function mig(p){p.routines.forEach(function(r){r.exs.forEach(function(e){if(e.sets===undefined){var m=/(\d+)\s*x\s*(\d+)/i.exec(e.s||"");e.sets=m?+m[1]:3;e.reps=m?m[2]:"10";e.kg=e.kg||"";e.rest=e.rest||90;delete e.s}})});if(!p.seed){p.routines[0]=A();p.seed=1}return p}
 function load(){try{var r=localStorage.getItem(KEY);if(r){var p=JSON.parse(r);if(p&&p.routines&&p.logs)return mig(p)}}catch(e){}return mem||defaults()}
-function save(){mem=state;try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){toast("Não foi possível salvar neste aparelho")}}
+function save(){mem=state;try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){toast("Não foi possível salvar neste aparelho")}afterSave()}
 var state=load(),rtab=0,cpk="",sumLog=null,cardB=null,selD="",sumBack="home",view="home",tab="home",draft=null,delId=null,app=document.getElementById("app"),rest={end:0,iv:null,ctx:null};
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function pad(n){return String(n).padStart(2,"0")}
@@ -220,7 +221,7 @@ function routinesView(){
       var a=' data-r="'+ri+'" data-e="'+ei+'"';
       return'<div class="exe"><div class="row"><input type="text" aria-label="Nome do exercício" placeholder="Nome do exercício"'+a+' data-f="n" value="'+esc(e.n)+'"><button class="rm" aria-label="Subir exercício" data-a="mvEx" data-v="'+ri+","+ei+',-1">↑</button><button class="rm" aria-label="Descer exercício" data-a="mvEx" data-v="'+ri+","+ei+',1">↓</button><button class="rm" aria-label="Remover exercício" data-a="rmEx" data-v="'+ri+","+ei+'">✕</button></div><div class="two" style="margin-top:8px"><select aria-label="Tipo de exercício"'+a+' data-f="type"><option value="">Musculação</option><option value="cardio"'+(e.type==="cardio"?" selected":"")+'>Cardio</option></select>'+(e.type==="cardio"?"<span></span>":'<select aria-label="Músculo principal"'+a+' data-f="muscle"><option value="">Músculo: automático'+(guess(e.n)?" ("+guess(e.n)+")":"")+'</option>'+MU.map(function(m){return"<option"+(e.muscle===m?" selected":"")+">"+m+"</option>"}).join("")+"</select>")+'</div><div class="g4"><label>Séries<input type="number" inputmode="numeric" min="1"'+a+' data-f="sets" value="'+esc(e.sets)+'"></label><label>'+(e.type==="cardio"?"Km":"Kg")+'<input type="text" inputmode="decimal"'+a+' data-f="kg" value="'+esc(e.kg)+'"></label><label>'+(e.type==="cardio"?"Tempo":"Reps")+'<input type="text" inputmode="'+(e.type==="cardio"?"text":"numeric")+'"'+a+' data-f="reps" value="'+esc(e.reps)+'"></label><label>Descanso (s)<input type="number" inputmode="numeric" min="0"'+a+' data-f="rest" value="'+esc(e.rest)+'"></label></div></div>'}).join("");
     return'<div class="card"'+(ri===rtab?"":" hidden")+'><label class="f" style="margin-top:0">Nome da rotina</label><input type="text" data-r="'+ri+'" data-f="name" value="'+esc(r.name)+'">'+rows+'<button class="link" data-a="addEx" data-v="'+ri+'">+ Adicionar exercício</button><h2 style="font-size:18px;margin-top:20px">Copiar esta rotina para</h2><div class="chips">'+state.routines.map(function(o,oi){if(oi===ri)return"";var k=ri+","+oi;return'<button class="chip" style="--c:var(--bjj)" aria-pressed="'+(cpk===k)+'" data-a="cp" data-v="'+k+'">'+(cpk===k?"Substituir "+esc(o.name)+"?":esc(o.name))+"</button>"}).join("")+'</div></div>'}).join("");
-  return'<h1>Rotinas</h1><p class="sub">Defina séries, carga, repetições e descanso de cada exercício. O timer começa quando você conclui uma série. Tudo é salvo sozinho.</p><div class="chips" style="margin:16px 0" role="tablist">'+state.routines.map(function(r,i){return'<button class="chip" style="--c:var(--gym)" role="tab" aria-selected="'+(i===rtab)+'" aria-pressed="'+(i===rtab)+'" data-a="rtab" data-v="'+i+'">'+esc(r.name||"Rotina "+(i+1))+"</button>"}).join("")+"</div>"+cards+bk();
+  return'<h1>Rotinas</h1><p class="sub">Defina séries, carga, repetições e descanso de cada exercício. O timer começa quando você conclui uma série. Tudo é salvo sozinho.</p><div class="chips" style="margin:16px 0" role="tablist">'+state.routines.map(function(r,i){return'<button class="chip" style="--c:var(--gym)" role="tab" aria-selected="'+(i===rtab)+'" aria-pressed="'+(i===rtab)+'" data-a="rtab" data-v="'+i+'">'+esc(r.name||"Rotina "+(i+1))+"</button>"}).join("")+"</div>"+cards+acct()+bk();
 }
 function history(){
   if(!state.logs.length)return'<h1>Histórico</h1><p class="sub">Nenhum treino registrado ainda. Marque o primeiro na aba Hoje.</p>';
@@ -276,6 +277,108 @@ function drawCard(l,cv){
     cv.toBlob(function(b){cardB=b});
   }
   Promise.all([f('700 40px "Barlow Condensed"'),f("600 30px Barlow")]).then(go,go);
+}
+/* ===== Login e sincronização (Supabase). O localStorage continua sendo a cópia principal e funciona offline. ===== */
+var SB_URL="",SB_KEY="";
+var SMK="treinos-sync",sb=null,sess=null,sy={busy:false,again:false,at:0,err:"",recovery:false},sm=loadSM(),lastRJ=JSON.stringify(state.routines),syT=0;
+function loadSM(){try{return JSON.parse(localStorage.getItem(SMK))||{}}catch(e){return{}}}
+function saveSM(){try{localStorage.setItem(SMK,JSON.stringify(sm))}catch(e){}}
+function afterSave(){var rj=JSON.stringify(state.routines);if(rj!==lastRJ){lastRJ=rj;sm.rAt=Date.now();saveSM()}queueSync(1500)}
+function queueSync(ms){if(!sb||!sess)return;clearTimeout(syT);syT=setTimeout(doSync,ms||0)}
+function sbMsg(e){var m=(e&&(e.message||e.error_description||e.msg))||String(e||"");
+  if(/invalid login/i.test(m))return"E-mail ou senha incorretos.";
+  if(/not confirmed/i.test(m))return"Confirme o e-mail pelo link que enviamos e depois toque em Entrar.";
+  if(/already registered|already exists/i.test(m))return"Este e-mail já tem conta. Toque em Entrar.";
+  if(/at least|weak|short/i.test(m))return"A senha precisa ter pelo menos 6 caracteres.";
+  if(/rate limit|too many/i.test(m))return"Muitas tentativas. Espere um pouco e tente de novo.";
+  if(/fetch|network|load failed/i.test(m))return"Sem conexão com o servidor.";
+  return m||"Erro desconhecido.";}
+function sbRender(force){
+  if(view==="home"||view==="history")return render();
+  if(view==="routines"){var a=document.activeElement;if(force||!a||!app.contains(a)||!/INPUT|TEXTAREA|SELECT/.test(a.tagName))render()}
+}
+function doSync(){
+  if(!sb||!sess)return Promise.resolve();
+  if(sy.busy){sy.again=true;return Promise.resolve()}
+  if(!navigator.onLine){sy.err="offline";sbRender();return Promise.resolve()}
+  sy.busy=true;sy.err="";sbRender();
+  var uid=sess.user.id,changed=false,rChanged=false;
+  if(sm.uid!==uid){sm={uid:uid,known:{},rAt:sm.rAt||0}}
+  sm.known=sm.known||{};
+  return sb.from("logs").select("id,data,deleted").then(function(r){
+    if(r.error)throw r.error;
+    var local={},remote={};state.logs.forEach(function(l){local[l.id]=l});
+    r.data.forEach(function(x){remote[x.id]=x;
+      if(x.deleted){if(local[x.id]){state.logs=state.logs.filter(function(l){return String(l.id)!==String(x.id)});delete local[x.id];changed=true}delete sm.known[x.id]}
+      else if(!local[x.id]){if(!sm.known[x.id]&&x.data){state.logs.push(x.data);local[x.id]=x.data;sm.known[x.id]=1;changed=true}}
+      else sm.known[x.id]=1;
+    });
+    var now=new Date().toISOString(),rows=[],dels=[];
+    state.logs.forEach(function(l){if(!remote[l.id])rows.push({user_id:uid,id:l.id,data:l,deleted:false,updated_at:now})});
+    Object.keys(sm.known).forEach(function(id){if(!local[id]&&!(remote[id]&&remote[id].deleted))dels.push(id)});
+    dels.forEach(function(id){rows.push({user_id:uid,id:+id,data:null,deleted:true,updated_at:now})});
+    return (rows.length?sb.from("logs").upsert(rows,{onConflict:"user_id,id"}):Promise.resolve({})).then(function(u){
+      if(u.error)throw u.error;
+      rows.forEach(function(x){if(x.deleted)delete sm.known[x.id];else sm.known[x.id]=1});
+      return sb.from("routines").select("data,updated_at");
+    });
+  }).then(function(r){
+    if(r.error)throw r.error;
+    var rem=r.data&&r.data[0],rj=JSON.stringify(state.routines),dirty=sm.rJson!==undefined&&rj!==sm.rJson,take=false;
+    if(rem&&rem.data&&rem.data.length){
+      if(sm.rJson===undefined)take=true;
+      else if(dirty)take=Date.parse(rem.updated_at)>(sm.rAt||0);
+      else take=JSON.stringify(rem.data)!==rj;
+    }
+    if(take){state.routines=rem.data;lastRJ=sm.rJson=JSON.stringify(rem.data);if(rtab>=state.routines.length)rtab=0;rChanged=changed=true;return}
+    if(!rem||dirty||sm.rJson===undefined)return sb.from("routines").upsert({user_id:uid,data:state.routines,updated_at:new Date(Math.max(sm.rAt||0,1)).toISOString()},{onConflict:"user_id"}).then(function(u){if(u.error)throw u.error;sm.rJson=rj});
+    sm.rJson=rj;
+  }).then(function(){
+    sy.at=Date.now();
+    if(changed){mem=state;try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
+  }).catch(function(e){sy.err=navigator.onLine?sbMsg(e):"offline"}).then(function(){
+    saveSM();sy.busy=false;sbRender();
+    if(sy.again){sy.again=false;queueSync(0)}
+  });
+}
+function acct(){
+  if(!sb)return"";
+  var h='<div class="card"><h2 style="font-size:18px;margin:0 0 6px">Conta e sincronização</h2>';
+  if(sy.recovery)return h+'<p class="sub" style="margin:0 0 10px">Escolha uma senha nova.</p><label class="f" for="sbN" style="margin-top:0">Nova senha</label><input type="password" id="sbN" autocomplete="new-password"><div class="two" style="margin-top:12px"><button class="chip" style="--c:var(--gym)" aria-pressed="true" data-a="sbNew">Salvar senha</button><span></span></div></div>';
+  if(!sess)return h+'<p class="sub" style="margin:0 0 10px">Entre para guardar seus treinos na nuvem e usar no celular e no computador. Sem entrar, tudo continua funcionando só neste aparelho.</p><label class="f" for="sbE" style="margin-top:0">E-mail</label><input type="text" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" id="sbE"><label class="f" for="sbP">Senha</label><input type="password" id="sbP" autocomplete="current-password"><div class="two" style="margin-top:12px"><button class="chip" style="--c:var(--gym)" aria-pressed="true" data-a="sbIn">Entrar</button><button class="chip" data-a="sbUp">Criar conta</button></div><button class="link" data-a="sbForgot">Esqueci a senha</button></div>';
+  var st=sy.busy?"Sincronizando…":sy.err==="offline"?"Sem internet. Os treinos ficam no aparelho e sobem quando a conexão voltar.":sy.err?"Não foi possível sincronizar: "+esc(sy.err):sy.at?"Sincronizado às "+new Date(sy.at).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):"Aguardando sincronização…";
+  return h+'<p class="sub" style="margin:0">Conectado como <b>'+esc(sess.user.email)+'</b></p><p class="sub" id="sbSt" style="margin:4px 0 10px">'+st+'</p><div class="two"><button class="chip" style="--c:var(--gym)" aria-pressed="true" data-a="sbSync">Sincronizar agora</button><button class="chip" data-a="sbOut">Sair</button></div></div>';
+}
+function sbVal(id){var e=document.getElementById(id);return e?e.value.trim():""}
+function sbAuth(a){
+  if(a==="sbSync")return doSync().then(function(){if(!sy.err)toast("Sincronizado");else if(sy.err==="offline")toast("Sem internet agora")});
+  if(a==="sbOut")return sb.auth.signOut({scope:"local"}).catch(function(){}).then(function(){sess=null;sm={rAt:sm.rAt};saveSM();render();toast("Você saiu. Os treinos continuam neste aparelho.")});
+  if(a==="sbNew"){var np=document.getElementById("sbN").value;if(np.length<6)return toast("A senha precisa ter pelo menos 6 caracteres");return sb.auth.updateUser({password:np}).then(function(r){if(r.error)throw r.error;sy.recovery=false;render();toast("Senha alterada")}).catch(function(e){toast(sbMsg(e))})}
+  var em=sbVal("sbE"),pw=document.getElementById("sbP").value;
+  if(!/^\S+@\S+\.\S+$/.test(em))return toast("Digite um e-mail válido");
+  var back=location.origin+location.pathname;
+  if(a==="sbForgot")return sb.auth.resetPasswordForEmail(em,{redirectTo:back}).then(function(r){if(r.error)throw r.error;toast("Enviamos um link para trocar a senha")}).catch(function(e){toast(sbMsg(e))});
+  if(pw.length<6)return toast("A senha precisa ter pelo menos 6 caracteres");
+  var p=a==="sbIn"?sb.auth.signInWithPassword({email:em,password:pw}):sb.auth.signUp({email:em,password:pw,options:{emailRedirectTo:back}});
+  return p.then(function(r){
+    if(r.error)throw r.error;
+    if(a==="sbUp"&&!r.data.session)return toast("Conta criada. Abra o link no seu e-mail e depois toque em Entrar.");
+    toast(a==="sbIn"?"Você entrou":"Conta criada");
+  }).catch(function(e){toast(sbMsg(e))});
+}
+function sbInit(){
+  if(!SB_URL||!SB_KEY||!window.supabase)return;
+  try{sb=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storageKey:"treinos-auth"}})}catch(e){sb=null;return}
+  sb.auth.onAuthStateChange(function(ev,s){
+    var was=!!sess;sess=s||null;
+    if(ev==="PASSWORD_RECOVERY"){sy.recovery=true;setTimeout(function(){go("routines")},0);return}
+    if(ev==="SIGNED_OUT"){sess=null}
+    if(sess&&(ev==="SIGNED_IN"||ev==="INITIAL_SESSION")&&!was)queueSync(0);
+    if(was!==!!sess)setTimeout(function(){sbRender(true)},0);
+  });
+  window.addEventListener("online",function(){queueSync(0)});
+  window.addEventListener("offline",function(){if(sess){sy.err="offline";sbRender()}});
+  document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")queueSync(0)});
 }
 function download(blob,name){
   var u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=name;a.rel="noopener";a.style.display="none";
@@ -350,6 +453,7 @@ document.addEventListener("click",function(e){
   else if(a==="selDay"){selD=v;render()}
   else if(a==="share"){if(!cardB)return toast("Aguarde a imagem carregar");var fl=new File([cardB],"treino-"+sumLog.date+".png",{type:"image/png"});if(navigator.canShare&&navigator.canShare({files:[fl]}))navigator.share({files:[fl],title:"Treino concluído"}).catch(function(e){if(e&&e.name!=="AbortError")showImg()});else showImg()}
   else if(a==="saveImg")saveImg()
+  else if(/^sb/.test(a))sbAuth(a);
   else if(a==="sum"){sumLog=state.logs.filter(function(l){return String(l.id)===v})[0];sumBack="history";view="summary";tab="history";render();window.scrollTo(0,0)}
   else if(a==="rAdd"||a==="rSub"){var dl=a==="rAdd"?15000:-15000,fin=rest.end-Date.now()<=0;if(fin){if(dl<0)return;rest.end=Date.now()+dl;clearInterval(rest.iv);rest.iv=setInterval(tick,250)}else rest.end+=dl;tick()}
   else if(a==="rSkip"){clearInterval(rest.iv);rest.end=0;document.getElementById("rest").hidden=true}
@@ -364,6 +468,7 @@ document.addEventListener("change",function(e){
   if(e.target.id==="pd"&&e.target.value){selD=e.target.value;render()}
   if(e.target.id==="bkf"&&e.target.files[0]){var fr=new FileReader();fr.onload=function(){try{var p=JSON.parse(fr.result);if(!p||!p.routines||!p.logs)throw 0;state.routines=p.routines;var ids={};state.logs.forEach(function(l){ids[l.id]=1});p.logs.forEach(function(l){if(!ids[l.id])state.logs.push(l)});save();render();toast("Backup restaurado")}catch(x){toast("Arquivo de backup inválido")}};fr.readAsText(e.target.files[0]);e.target.value=""}
 });
+sbInit();
 render();
 if("serviceWorker" in navigator&&location.protocol!=="file:")window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})});
 </script>
