@@ -101,6 +101,15 @@ nav button[aria-current="page"]{color:var(--ink);box-shadow:inset 0 3px 0 var(--
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(140px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90%;text-align:center;z-index:7}
 #toast.on{opacity:1}
 @media (prefers-reduced-motion:reduce){#toast{transition:none}}
+body.wel{--bg:#0F1624;--surface:#18223A;--ink:#E8ECF4;--muted:#9AA6BC;--line:#2A3654;--gym:#6C97E0;--bjj:#E8707A;--free:#E0B04E;--on:#0F1624;color-scheme:dark;background:#0F1624;color:#E8ECF4}
+body.wel nav,body.wel #rest{display:none}
+body.wel main{padding-bottom:32px}
+.wel-bg{position:fixed;inset:0;z-index:-1;pointer-events:none;background:url(icons/logo.png) center 30%/min(150vw,720px) no-repeat;opacity:.07}
+.wel-box{min-height:calc(100vh - 56px);min-height:calc(100dvh - 56px);display:flex;flex-direction:column;justify-content:center}
+.wel-logo{width:112px;height:auto;display:block;margin:0 0 14px}
+.wel-box h1{font-size:56px}
+.wel-box .card{margin-top:22px;background:rgba(24,34,58,.92)}
+.wel-skip{background:none;border:0;color:var(--muted);text-decoration:underline;padding:14px 0;margin:4px auto 0;display:block}
 </style>
 </head>
 <body>
@@ -164,7 +173,8 @@ function go(v){
   render();window.scrollTo(0,0);
 }
 function render(){
-  app.innerHTML={home:home,gym:gymForm,bjj:bjjForm,free:freeForm,routines:routinesView,history:history,settings:settingsView,summary:summary}[view]();
+  document.body.classList.toggle("wel",view==="welcome");
+  app.innerHTML={welcome:welcome,home:home,gym:gymForm,bjj:bjjForm,free:freeForm,routines:routinesView,history:history,settings:settingsView,summary:summary}[view]();
   document.querySelectorAll("nav button").forEach(function(b){b.setAttribute("aria-current",b.dataset.v===tab?"page":"false")});
 }
 function sum(ds,c){
@@ -313,6 +323,7 @@ function sbMsg(e){var m=(e&&(e.message||e.error_description||e.msg))||String(e||
   if(/already registered|already exists/i.test(m))return"Este e-mail já tem conta. Toque em Entrar.";
   if(/at least|weak|short/i.test(m))return"A senha precisa ter pelo menos 6 caracteres.";
   if(/rate limit|too many/i.test(m))return"Muitas tentativas. Espere um pouco e tente de novo.";
+  if(/signups? not allowed|signup.*disabled/i.test(m))return"Novas contas estão fechadas neste app.";
   if(/fetch|network|load failed/i.test(m))return"Sem conexão com o servidor.";
   return m||"Erro desconhecido.";}
 function sbRender(force){
@@ -382,10 +393,16 @@ function acct(){
   var st=sy.busy?"Sincronizando…":sy.err==="offline"?"Sem internet. Os treinos ficam no aparelho e sobem quando a conexão voltar.":sy.err?"Não foi possível sincronizar: "+esc(sy.err):sy.at?"Sincronizado às "+new Date(sy.at).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):"Aguardando sincronização…";
   return h+'<p class="sub" style="margin:0">Conectado como <b>'+esc(sess.user.email)+'</b></p><p class="sub" id="sbSt" style="margin:4px 0 10px">'+st+'</p><div class="two"><button class="chip" style="--c:var(--gym)" aria-pressed="true" data-a="sbSync">Sincronizar agora</button><button class="chip" data-a="sbOut">Sair</button></div></div>';
 }
+var SKIPK="treinos-sem-conta";
+function welcome(){
+  return'<div class="wel-bg"></div><div class="wel-box"><img class="wel-logo" src="icons/logo.png" alt=""><h1>Treinos</h1><p class="sub">'+esc(tn("gym"))+", "+esc(tn("bjj"))+" e "+esc(tn("free"))+'. Entre para ver seus treinos no celular e no computador.</p>'+
+  '<div class="card"><label class="f" for="sbE" style="margin-top:0">E-mail</label><input type="text" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" id="sbE"><label class="f" for="sbP">Senha</label><input type="password" id="sbP" autocomplete="current-password"><div class="two" style="margin-top:14px"><button class="chip" style="--c:var(--gym)" aria-pressed="true" data-a="sbIn">Entrar</button><button class="chip" data-a="sbUp">Criar conta</button></div><button class="link" data-a="sbForgot">Esqueci a senha</button></div>'+
+  '<button class="wel-skip" data-a="skipLogin">Usar sem conta (só neste aparelho)</button></div>';
+}
 function sbVal(id){var e=document.getElementById(id);return e?e.value.trim():""}
 function sbAuth(a){
   if(a==="sbSync")return doSync().then(function(){if(!sy.err)toast("Sincronizado");else if(sy.err==="offline")toast("Sem internet agora")});
-  if(a==="sbOut")return sb.auth.signOut({scope:"local"}).catch(function(){}).then(function(){sess=null;sm={rAt:sm.rAt,cAt:sm.cAt};saveSM();render();toast("Você saiu. Os treinos continuam neste aparelho.")});
+  if(a==="sbOut")return sb.auth.signOut({scope:"local"}).catch(function(){}).then(function(){sess=null;sm={rAt:sm.rAt,cAt:sm.cAt};saveSM();try{localStorage.removeItem(SKIPK)}catch(e){}go("welcome");toast("Você saiu. Os treinos continuam neste aparelho.")});
   if(a==="sbNew"){var np=document.getElementById("sbN").value;if(np.length<6)return toast("A senha precisa ter pelo menos 6 caracteres");return sb.auth.updateUser({password:np}).then(function(r){if(r.error)throw r.error;sy.recovery=false;render();toast("Senha alterada")}).catch(function(e){toast(sbMsg(e))})}
   var em=sbVal("sbE"),pw=document.getElementById("sbP").value;
   if(!/^\S+@\S+\.\S+$/.test(em))return toast("Digite um e-mail válido");
@@ -407,6 +424,7 @@ function sbInit(){
     if(ev==="PASSWORD_RECOVERY"){sy.recovery=true;setTimeout(function(){go("settings")},0);return}
     if(ev==="SIGNED_OUT"){sess=null}
     if(sess&&(ev==="SIGNED_IN"||ev==="INITIAL_SESSION")&&!was)queueSync(0);
+    if(sess&&view==="welcome"){setTimeout(function(){go("home")},0);return}
     if(was!==!!sess)setTimeout(function(){sbRender(true)},0);
   });
   window.addEventListener("online",function(){queueSync(0)});
@@ -488,6 +506,7 @@ document.addEventListener("click",function(e){
   else if(a==="selDay"){selD=v;render()}
   else if(a==="share"){if(!cardB)return toast("Aguarde a imagem carregar");var fl=new File([cardB],"treino-"+sumLog.date+".png",{type:"image/png"});if(navigator.canShare&&navigator.canShare({files:[fl]}))navigator.share({files:[fl],title:"Treino concluído"}).catch(function(e){if(e&&e.name!=="AbortError")showImg()});else showImg()}
   else if(a==="saveImg")saveImg()
+  else if(a==="skipLogin"){try{localStorage.setItem(SKIPK,"1")}catch(e){}go("home");toast("Você pode entrar depois em Ajustes")}
   else if(/^sb/.test(a))sbAuth(a);
   else if(a==="fav"){cfg().fav=v;save();render();toast(v?tn(v)+" em destaque":"Sem destaque")}
   else if(a==="sum"){sumLog=state.logs.filter(function(l){return String(l.id)===v})[0];sumBack="history";view="summary";tab="history";render();window.scrollTo(0,0)}
@@ -506,6 +525,7 @@ document.addEventListener("change",function(e){
   if(e.target.id==="bkf"&&e.target.files[0]){var fr=new FileReader();fr.onload=function(){try{var p=JSON.parse(fr.result);if(!p||!p.routines||!p.logs)throw 0;state.routines=p.routines;var ids={};state.logs.forEach(function(l){ids[l.id]=1});p.logs.forEach(function(l){if(!ids[l.id])state.logs.push(l)});save();render();toast("Backup restaurado")}catch(x){toast("Arquivo de backup inválido")}};fr.readAsText(e.target.files[0]);e.target.value=""}
 });
 sbInit();
+try{if(sb&&!localStorage.getItem("treinos-auth")&&!localStorage.getItem(SKIPK))view="welcome"}catch(e){}
 render();
 if("serviceWorker" in navigator&&location.protocol!=="file:")window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})});
 </script>

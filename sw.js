@@ -1,10 +1,10 @@
 // Service worker: guarda o app para funcionar sem internet.
 // Ao mudar qualquer arquivo do app, aumente a versão abaixo.
-const VERSION = 'treinos-v1.5.0';
+const VERSION = 'treinos-v1.6.0';
 const ASSETS = [
   './', './index.html', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png',
-  './icons/apple-touch-icon.png', './icons/favicon-32.png', './vendor/supabase.js',
+  './icons/apple-touch-icon.png', './icons/favicon-32.png', './icons/logo.png', './vendor/supabase.js',
   './fonts/barlow-latin-400-normal.woff2', './fonts/barlow-latin-600-normal.woff2',
   './fonts/barlow-condensed-latin-600-normal.woff2', './fonts/barlow-condensed-latin-700-normal.woff2'
 ];
